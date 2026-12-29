@@ -17,7 +17,8 @@ body::after{content:"";width:100%;order:1}
 label,button{font:800 15px Nunito,system-ui,sans-serif;border:1px solid var(--line);border-radius:16px;padding:12px 18px;background:var(--card);color:var(--ink);cursor:pointer;transition:transform .1s}
 #open,#use{background:var(--btn);border-color:var(--btn);color:#fff}
 label:active,button:active{transform:scale(.96)}
-label,#open{order:2;flex:1;max-width:170px;text-align:center}
+label[for],dialog label{order:0}
+body>label,#open,#up{order:2;flex:1;max-width:170px;text-align:center;padding:12px 6px}
 #f{position:absolute;opacity:0;width:1px}
 label:focus-within,button:focus-visible{outline:3px solid var(--ink)}
 dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:24px;width:min(340px,92vw);padding:18px}
@@ -28,7 +29,11 @@ dialog::backdrop{background:#1008;backdrop-filter:blur(4px)}
 #items button{padding:14px 8px;font-size:13px}
 #items button.on{border:2px solid var(--btn)}
 #pwrap input{max-width:100%}
-#close{width:100%}
+#close,#go,#uc{width:100%;margin-top:6px}
+#go{background:var(--btn);border-color:var(--btn);color:#fff}
+#ud label{border:0;background:none;padding:8px 0 2px;text-align:left;max-width:none}
+#st,#ch{width:100%;font:inherit;accent-color:var(--btn)}
+#dial{display:block;width:200px;height:200px;margin:8px auto;box-shadow:none;border-radius:0}
 #tabs{display:flex;gap:6px;margin-top:8px}
 #tabs button{flex:1;padding:10px 4px;font-size:14px}
 #tabs button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
@@ -38,6 +43,12 @@ dialog::backdrop{background:#1008;backdrop-filter:blur(4px)}
 <canvas id="c" width="360" height="540" aria-label="Игровое поле"></canvas>
 <label>Выбрать фото<input type="file" id="f" accept="image/*"></label>
 <button id="open">Магазин</button>
+<button id="up">Апгрейд</button>
+<dialog id="ud"><p id="ub" style="font-size:22px;margin:0 0 8px"></p>
+<label for="st" style="display:block">Ставка в токенах</label><input id="st" type="number" inputmode="numeric" min="1" value="50">
+<label for="ch" id="cl" style="display:block"></label><input id="ch" type="range" min="5" max="90" value="50">
+<canvas id="dial" width="240" height="240" aria-label="Шкала шанса"></canvas>
+<p id="um" role="status"></p><button id="go">Крутить</button> <button id="uc">Закрыть</button></dialog>
 <dialog id="dlg"><p id="bal"></p><input id="code" placeholder="Промокод" aria-label="Промокод" autocomplete="off"> <button id="use">Применить</button><p id="msg" role="status"></p><div id="tabs"></div><div id="items"></div><p id="pwrap" hidden>Фото для столбов: <input type="file" id="pf" accept="image/*"></p><button id="close">Закрыть</button></dialog>
 <script>
 const c=document.getElementById('c'),x=c.getContext('2d');
@@ -84,7 +95,7 @@ document.getElementById('f').onchange=e=>{const f=e.target.files[0];if(!f)return
 function reset(){y=250;v=0;pipes=[];score=0;t=0}
 function tap(){if(state==='over'){if(performance.now()-deadAt<600)return;reset();state='start';return}state='play';v=-330}
 c.addEventListener('pointerdown',e=>{e.preventDefault();tap()});
-addEventListener('keydown',e=>{if(e.code==='Space'){if(dlg.open||e.target.tagName==='BUTTON')return;e.preventDefault();if(!e.repeat)tap()}});
+addEventListener('keydown',e=>{if(e.code==='Space'){if(dlg.open||$('ud').open||e.target.tagName==='BUTTON')return;e.preventDefault();if(!e.repeat)tap()}});
 function step(d){
  v+=1000*d;y+=v*d;t-=d;
  if(t<=0){pipes.push({x:360,g:80+Math.random()*190,done:false});t=1.6}
@@ -113,7 +124,7 @@ function draw(){
  if(state==='start'){text('Нажмите, чтобы лететь',360,24)}
  if(state==='over'){text('Врезались!',220,38);text('Рекорд: '+best,265,24);text('Нажмите, чтобы начать заново',360,20)}
 }
-function loop(n){const d=Math.min((n-last)/1000,.033);last=n;if(state==='play'&&!dlg.open)step(d);draw();requestAnimationFrame(loop)}
+function loop(n){const d=Math.min((n-last)/1000,.033);last=n;if(state==='play'&&!dlg.open&&!$('ud').open)step(d);draw();requestAnimationFrame(loop)}
 const CODES={BANYA100:100,VENIK50:50,PAR200:200,[atob('Q09DSDEwMDA=')]:1000,[atob('Q09DSEJSQVRBTl9aWlozMDAw')]:3000};
 const ITEMS=[['bg','banya','Фон: баня',0],['bg','winter','Фон: зимний лес',80],['bg','space','Фон: космос',150],['pipe','broom','Столбы: веники',0],['pipe','tower','Столбы: башни',60],['pipe','bamboo','Столбы: бамбук',90],['pipe','ice','Столбы: сосульки',120],['pipe','own','Столбы: своё фото',1000],['shape','circle','Форма: круг',0],['shape','square','Форма: квадрат',50],['shape','heart','Форма: сердце',70],['shape','star','Форма: звезда',100]];
 const $=id=>document.getElementById(id),dlg=$('dlg');
@@ -131,6 +142,21 @@ function save(){try{localStorage.setItem('shop',JSON.stringify(shop))}catch(e){}
 $('open').onclick=()=>{$('msg').textContent='';show();dlg.showModal()};
 $('close').onclick=()=>{dlg.close();$('open').blur()};
 $('use').onclick=()=>{const k=$('code').value.trim().toUpperCase();let m;if(!Object.hasOwn(CODES,k))m='Такого промокода нет';else if(shop.used.includes(k))m='Этот промокод уже использован';else{shop.used.push(k);shop.tokens+=CODES[k];m='Начислено: '+CODES[k];$('code').value='';save()}$('msg').textContent=m;show()};
+const dx=$('dial').getContext('2d'),full=Math.PI*2;let spinning=false,needle=0;
+const chance=()=>+$('ch').value/100,stake=()=>Math.floor(+$('st').value)||0,prize=()=>Math.floor(stake()/chance());
+function dial(){const c=chance();dx.clearRect(0,0,240,240);dx.lineWidth=28;
+ for(const [a,b,col] of[[0,c,'#3f9e55'],[c,1,'#8d7a6a']]){dx.strokeStyle=col;dx.beginPath();dx.arc(120,120,100,a*full-Math.PI/2,b*full-Math.PI/2);dx.stroke()}
+ dx.save();dx.translate(120,120);dx.rotate(needle*full);dx.fillStyle='#d9542b';dx.beginPath();dx.moveTo(0,-106);dx.lineTo(-11,-60);dx.lineTo(11,-60);dx.fill();dx.restore()}
+function upd(){$('ub').textContent='Токены: '+shop.tokens;$('cl').textContent='Шанс '+$('ch').value+'%, выигрыш: '+prize();dial()}
+$('st').oninput=$('ch').oninput=upd;
+$('up').onclick=()=>{$('um').textContent='';upd();$('ud').showModal()};
+$('uc').onclick=()=>{$('ud').close();$('up').blur()};
+$('go').onclick=()=>{const n=stake();if(spinning)return;if(n<1||n>shop.tokens){$('um').textContent='Ставка должна быть от 1 до вашего баланса';return}
+ const won=prize(),c=chance(),a=new Uint32Array(1);crypto.getRandomValues(a);const r=a[0]/4294967296,win=r<c;
+ shop.tokens-=n;if(win)shop.tokens+=won;save();spinning=true;for(const i of['go','st','ch'])$(i).disabled=true;$('um').textContent='Крутится…';
+ const from=needle%1,to=4+r,t0=performance.now();
+ (function f(now){const q=Math.min(1,Math.max(0,(now-t0)/3000));needle=from+(to-from)*(1-Math.pow(1-q,3));dial();if(q<1){requestAnimationFrame(f);return}
+  spinning=false;for(const i of['go','st','ch'])$(i).disabled=false;upd();$('um').textContent=win?'Выигрыш! +'+won:'Мимо. Ставка сгорела'})(t0)};
 reset();requestAnimationFrame(loop);
 </script>
 </body>
