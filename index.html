@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Фотополёт</title>
+<meta name="claude:search" content="Аркада в духе Flappy Bird: нажимайте, чтобы лететь между столбами. Вместо героя можно поставить своё фото из галереи. Считает очки и рекорд.">
+<style>
+:root{--bg:#f6ead9;--card:#fffaf2;--ink:#3b2313;--line:#e4cdb0;--btn:#d9542b;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1f140d;--card:#2e1f15;--ink:#fbeedd;--line:#4d3525;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1f140d;--card:#2e1f15;--ink:#fbeedd;--line:#4d3525;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:600 16px Nunito,system-ui,sans-serif;display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:10px;padding:12px}
+canvas{height:calc(100% - 70px);max-width:100%;aspect-ratio:2/3;object-fit:contain;border-radius:24px;box-shadow:0 12px 32px #0005;touch-action:none;user-select:none;-webkit-user-select:none}
+body::after{content:"";width:100%;order:1}
+label,button{font:800 15px Nunito,system-ui,sans-serif;border:1px solid var(--line);border-radius:16px;padding:12px 18px;background:var(--card);color:var(--ink);cursor:pointer;transition:transform .1s}
+#open,#use{background:var(--btn);border-color:var(--btn);color:#fff}
+label:active,button:active{transform:scale(.96)}
+label,#open{order:2;flex:1;max-width:170px;text-align:center}
+#f{position:absolute;opacity:0;width:1px}
+label:focus-within,button:focus-visible{outline:3px solid var(--ink)}
+dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:24px;width:min(340px,92vw);padding:18px}
+dialog::backdrop{background:#1008;backdrop-filter:blur(4px)}
+#bal{margin:0 0 12px;font-size:22px;font-weight:800}
+#code{font:inherit;width:calc(100% - 130px);border:1px solid var(--line);border-radius:16px;padding:11px 14px;background:var(--card);color:var(--ink)}
+#items{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 12px}
+#items button{padding:14px 8px;font-size:13px}
+#items button.on{border:2px solid var(--btn)}
+#pwrap input{max-width:100%}
+#close{width:100%}
+#tabs{display:flex;gap:6px;margin-top:8px}
+#tabs button{flex:1;padding:10px 4px;font-size:14px}
+#tabs button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+</style>
+</head>
+<body>
+<canvas id="c" width="360" height="540" aria-label="Игровое поле"></canvas>
+<label>Выбрать фото<input type="file" id="f" accept="image/*"></label>
+<button id="open">Магазин</button>
+<dialog id="dlg"><p id="bal"></p><input id="code" placeholder="Промокод" aria-label="Промокод" autocomplete="off"> <button id="use">Применить</button><p id="msg" role="status"></p><div id="tabs"></div><div id="items"></div><p id="pwrap" hidden>Фото для столбов: <input type="file" id="pf" accept="image/*"></p><button id="close">Закрыть</button></dialog>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+let photo=null,y,v,pipes,score,state='start',best=0,last=0,deadAt=0,t=0;
+try{best=+localStorage.getItem('best')||0}catch(e){}
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+function sheet(w,h,fn){const s=document.createElement('canvas');s.width=w;s.height=h;const g=s.getContext('2d');fn(g);return s}
+function wood(g,a,b,w,h,l){const gr=g.createLinearGradient(0,b,0,b+h);gr.addColorStop(0,`hsl(28,52%,${l-14}%)`);gr.addColorStop(.35,`hsl(30,55%,${l+7}%)`);gr.addColorStop(1,`hsl(24,50%,${l-20}%)`);g.fillStyle=gr;g.fillRect(a,b,w,h);
+ g.save();g.beginPath();g.rect(a,b,w,h);g.clip();g.lineWidth=1;for(let i=0;i<w*h/350;i++){const u=a+rnd()*w,v=b+rnd()*h,n=10+rnd()*50;g.strokeStyle=`rgba(70,30,8,${.1+rnd()*.25})`;g.beginPath();g.moveTo(u,v);g.quadraticCurveTo(u+n/2,v+rnd()*5-2.5,u+n,v);g.stroke()}g.restore()}
+const BG=sheet(360,540,g=>{for(let k=0;k<540;k+=45){wood(g,0,k,360,45,45);for(let i=0;i<2;i++){const u=rnd()*360,v=k+12+rnd()*20;for(let r=7;r>0;r-=2){g.fillStyle=r%4==3?'#5a2f14':'#8d5428';g.beginPath();g.ellipse(u,v,r*1.6,r*.8,0,0,7);g.fill()}}}
+ wood(g,222,66,108,92,30);const sky=g.createLinearGradient(0,76,0,148);sky.addColorStop(0,'#101c3d');sky.addColorStop(1,'#48618f');g.fillStyle=sky;g.fillRect(232,76,88,72);g.fillStyle='#fff3c4';g.shadowColor='#fff3c4';g.shadowBlur=18;g.beginPath();g.arc(300,96,8,0,7);g.fill();g.shadowBlur=0;wood(g,273,76,6,72,35);
+ for(const u of[12,125])wood(g,u,412,13,108,32);wood(g,0,396,150,9,48);wood(g,0,408,150,9,45);
+ g.fillStyle='#24262b';g.fillRect(246,422,114,96);g.fillStyle='#120a06';g.fillRect(270,454,56,46);
+ for(let i=0;i<22;i++){const u=256+rnd()*96,v=398+rnd()*28,r=9+rnd()*7,s=g.createRadialGradient(u-3,v-4,1,u,v,r);s.addColorStop(0,'#b7bac2');s.addColorStop(1,'#3d4048');g.fillStyle=s;g.beginPath();g.ellipse(u,v,r,r*.8,rnd(),0,7);g.fill()}
+ for(let i=0;i<60;i++){g.fillStyle=['#ffd45a','#ff8a2a','#d9381e'][i%3];g.beginPath();g.ellipse(274+rnd()*48,480+rnd()*18,2+rnd()*4,3+rnd()*5,0,0,7);g.fill()}
+ for(let k=0;k<360;k+=60)wood(g,k,518,59,22,30)});
+const BROOM=sheet(80,464,g=>{g.lineCap='round';
+ const twig=(a,b,c,d,w)=>{g.strokeStyle='#5d3b1e';g.lineWidth=w;g.beginPath();g.moveTo(a,b);g.quadraticCurveTo(a,(b+d)/2,c,d);g.stroke()};
+ for(let i=0;i<7;i++)twig(34+i*2,0,35+i*1.7,370,3);
+ for(let i=0;i<9;i++)twig(36+i,370,14+i*6.5,430+rnd()*20,2);
+ for(let i=0;i<260;i++){const v=362+rnd()*92,half=Math.min(30,10+(v-362)*.6),u=40+(rnd()*2-1)*half,l=6+rnd()*5;g.save();g.translate(u,v);g.rotate((40-u)/55+rnd()-.5);
+  g.fillStyle=`hsl(${80+rnd()*40},${40+rnd()*20}%,${18+rnd()*28}%)`;g.beginPath();g.moveTo(0,-l);g.quadraticCurveTo(l*.9,-l*.2,0,l);g.quadraticCurveTo(-l*.9,-l*.2,0,-l);g.fill();
+  g.strokeStyle='rgba(220,235,150,.45)';g.lineWidth=.7;g.beginPath();g.moveTo(0,-l);g.lineTo(0,l*.8);g.stroke();g.restore()}
+ for(let v=354;v<372;v+=4){g.strokeStyle=v%8?'#c9a46a':'#8f6d3c';g.lineWidth=4;g.beginPath();g.moveTo(30,v);g.quadraticCurveTo(40,v+5,50,v);g.stroke()}});
+let shop={tokens:0,used:[],owned:[],bg:'banya',shape:'circle',pipe:'broom'};
+try{Object.assign(shop,JSON.parse(localStorage.getItem('shop'))||{})}catch(e){}
+function scene(a,b,fn){return sheet(360,540,g=>{const l=g.createLinearGradient(0,0,0,540);l.addColorStop(0,a);l.addColorStop(1,b);g.fillStyle=l;g.fillRect(0,0,360,540);fn(g)})}
+const dot=(g,a,b,r,f)=>{g.fillStyle=f;g.beginPath();g.arc(a,b,r,0,7);g.fill()};
+const EXTRA={winter:scene('#6fa8dc','#e8f4ff',g=>{for(let i=0;i<14;i++){const u=i*28,h=90+rnd()*120;g.fillStyle=i%2?'#27544a':'#346b5c';g.beginPath();g.moveTo(u,520-h);g.lineTo(u+35,520);g.lineTo(u-35,520);g.fill()}for(let i=0;i<150;i++)dot(g,rnd()*360,rnd()*520,1+rnd()*2,'#fff');g.fillStyle='#fff';g.fillRect(0,510,360,30)}),
+space:scene('#050818','#2b1650',g=>{for(let i=0;i<180;i++)dot(g,rnd()*360,rnd()*540,rnd()*1.6,'#fff');dot(g,280,110,38,'#e8925a');dot(g,268,98,12,'#f3b27c');dot(g,60,380,18,'#6fc3d9')})};
+const col=(g,a,b,c)=>{const l=g.createLinearGradient(10,0,70,0);l.addColorStop(0,a);l.addColorStop(.4,b);l.addColorStop(1,c);return l};
+const PIPES={tower:sheet(80,464,g=>{g.fillStyle=col(g,'#777d95','#aab0c4','#4f546b');g.fillRect(10,0,60,450);g.fillStyle='#4f546b';for(let k=0;k<450;k+=18){g.fillRect(10,k,60,2);g.fillRect(k%36?28:46,k,2,18)}g.fillRect(8,436,64,24);for(let k=8;k<70;k+=25)g.fillRect(k,456,14,8)}),
+bamboo:sheet(80,464,g=>{g.fillStyle=col(g,'#5f8f2a','#b5d86a','#3f661c');for(const u of[10,30,50])g.fillRect(u,0,20,460);g.fillStyle='#35561a';for(const u of[10,30,50])for(let k=456;k>0;k-=62)g.fillRect(u,k-(u%40),20,5)}),
+ice:sheet(80,464,g=>{g.fillStyle=col(g,'#a9dcf5','#ffffff','#5ea9d6');g.fillRect(10,0,60,390);for(const [u,h] of[[10,45],[25,72],[40,55],[55,68]]){g.beginPath();g.moveTo(u,389);g.lineTo(u+15,389);g.lineTo(u+7,390+h);g.fill()}})};
+function shapePath(){x.beginPath();
+ if(shop.shape==='square')x.rect(-31,-31,62,62);
+ else if(shop.shape==='heart'){x.moveTo(0,36);x.bezierCurveTo(-60,-4,-30,-52,0,-22);x.bezierCurveTo(30,-52,60,-4,0,36)}
+ else if(shop.shape==='star'){for(let i=0;i<10;i++){const r=i%2?29:42,a=i*Math.PI/5-Math.PI/2;x.lineTo(r*Math.cos(a),r*Math.sin(a))}x.closePath()}
+ else x.arc(0,0,34,0,7)}
+let OWN=null;
+function setPhoto(src){const i=new Image();i.onload=()=>{const s=document.createElement('canvas');s.width=s.height=128;const m=Math.min(i.width,i.height);s.getContext('2d').drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,128,128);photo=s;try{localStorage.setItem('photo',s.toDataURL('image/jpeg',.85))}catch(e){}};i.src=src}
+try{const p=localStorage.getItem('photo');if(p)setPhoto(p)}catch(e){}
+document.getElementById('f').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>setPhoto(r.result);r.readAsDataURL(f);e.target.blur()};
+function reset(){y=250;v=0;pipes=[];score=0;t=0}
+function tap(){if(state==='over'){if(performance.now()-deadAt<600)return;reset();state='start';return}state='play';v=-330}
+c.addEventListener('pointerdown',e=>{e.preventDefault();tap()});
+addEventListener('keydown',e=>{if(e.code==='Space'){if(dlg.open||e.target.tagName==='BUTTON')return;e.preventDefault();if(!e.repeat)tap()}});
+function step(d){
+ v+=1000*d;y+=v*d;t-=d;
+ if(t<=0){pipes.push({x:360,g:80+Math.random()*190,done:false});t=1.6}
+ for(const p of pipes){p.x-=150*d;
+  if(!p.done&&p.x+60<90){p.done=true;score++}
+  if(p.x<116&&p.x+60>64&&(y-26<p.g||y+26>p.g+180))die()}
+ pipes=pipes.filter(p=>p.x>-70);
+ if(y>490||y<0)die()
+}
+function die(){if(state!=='play')return;state='over';deadAt=performance.now();if(score>best){best=score;try{localStorage.setItem('best',best)}catch(e){}}}
+function text(s,py,n){x.font='800 '+n+'px system-ui';x.textAlign='center';x.lineWidth=5;x.strokeStyle='#13233f';x.strokeText(s,180,py);x.fillStyle='#fff';x.fillText(s,180,py)}
+function draw(){
+ const now=performance.now()/1000;
+ x.drawImage(shop.bg==='banya'?BG:EXTRA[shop.bg],0,0);
+ const fl=.3+Math.sin(now*11)*.04+Math.sin(now*7)*.03,gl=x.createRadialGradient(297,480,5,297,480,190);
+ gl.addColorStop(0,'rgba(255,140,40,'+fl+')');gl.addColorStop(1,'rgba(255,140,40,0)');x.fillStyle=gl;if(shop.bg==='banya')x.fillRect(0,0,360,540);
+ for(const p of pipes){if(shop.pipe==='own'&&OWN){x.strokeStyle='#fff';x.lineWidth=3;for(const [a,h] of[[0,p.g],[p.g+180,338-p.g]]){if(a===0){x.save();x.translate(p.x,h);x.scale(1,-1);x.drawImage(OWN,0,0,60,h);x.restore()}else x.drawImage(OWN,p.x,a,60,h);x.strokeRect(p.x,a,60,h)}continue}x.drawImage(PIPES[shop.pipe]||BROOM,p.x-10,p.g-460);x.save();x.translate(p.x+30,p.g+180);x.scale(1,-1);x.drawImage(PIPES[shop.pipe]||BROOM,-40,-460);x.restore()}
+ for(let i=0;i<9;i++){const q=560-((now*30+i*70)%620),a=(i*97)%360+Math.sin(now+i)*20,m=x.createRadialGradient(a,q,0,a,q,60);m.addColorStop(0,'rgba(255,255,255,.2)');m.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=m;x.fillRect(a-60,q-60,120,120)}
+ x.save();x.translate(90,y);
+ shapePath();x.fillStyle='#ff5d73';x.fill();
+ if(photo){x.save();x.clip();x.drawImage(photo,-34,-34,68,68);x.restore()}
+ else{x.fillStyle='#fff';x.beginPath();x.arc(11,-8,8,0,7);x.fill();x.fillStyle='#13233f';x.beginPath();x.arc(14,-8,4,0,7);x.fill()}
+ x.lineWidth=3;x.strokeStyle='#fff';shapePath();x.stroke();x.restore();
+ text(score,70,48);
+ x.font='800 18px system-ui';x.textAlign='left';x.lineWidth=4;x.strokeStyle='#13233f';x.fillStyle='#fff';const rec='Рекорд: '+Math.max(best,score);x.strokeText(rec,12,28);x.fillText(rec,12,28);
+ if(state==='start'){text('Нажмите, чтобы лететь',360,24)}
+ if(state==='over'){text('Врезались!',220,38);text('Рекорд: '+best,265,24);text('Нажмите, чтобы начать заново',360,20)}
+}
+function loop(n){const d=Math.min((n-last)/1000,.033);last=n;if(state==='play'&&!dlg.open)step(d);draw();requestAnimationFrame(loop)}
+const CODES={BANYA100:100,VENIK50:50,PAR200:200,[atob('Q09DSDEwMDA=')]:1000,[atob('Q09DSEJSQVRBTl9aWlozMDAw')]:3000};
+const ITEMS=[['bg','banya','Фон: баня',0],['bg','winter','Фон: зимний лес',80],['bg','space','Фон: космос',150],['pipe','broom','Столбы: веники',0],['pipe','tower','Столбы: башни',60],['pipe','bamboo','Столбы: бамбук',90],['pipe','ice','Столбы: сосульки',120],['pipe','own','Столбы: своё фото',1000],['shape','circle','Форма: круг',0],['shape','square','Форма: квадрат',50],['shape','heart','Форма: сердце',70],['shape','star','Форма: звезда',100]];
+const $=id=>document.getElementById(id),dlg=$('dlg');
+function setPillar(src){const i=new Image();i.onload=()=>{OWN=sheet(240,720,g=>g.drawImage(i,0,0,240,720));
+ try{localStorage.setItem('pillar',OWN.toDataURL('image/jpeg',.85))}catch(e){}};i.src=src}
+try{const q=localStorage.getItem('pillar');if(q)setPillar(q)}catch(e){}
+$('pf').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{setPillar(r.result);$('msg').textContent='Фото для столбов установлено'};r.readAsDataURL(f)};
+let tab='bg';
+function show(){$('pwrap').hidden=shop.pipe!=='own'||tab!=='pipe';
+ $('tabs').replaceChildren(...[['bg','Фоны'],['pipe','Столбы'],['shape','Формы']].map(([id,n])=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',tab===id);b.onclick=()=>{tab=id;show()};return b}));$('bal').textContent='Токены: '+shop.tokens;$('items').replaceChildren(...ITEMS.filter(i=>i[0]===tab).map(([type,id,name,price])=>{const b=document.createElement('button'),own=!price||shop.owned.includes(id);
+ b.textContent=name.split(': ')[1]+(shop[type]===id?' ✓':own?' (куплено)':' за '+price);
+ if(shop[type]===id)b.className='on';
+ b.onclick=()=>{if(!own){if(shop.tokens<price){$('msg').textContent='Не хватает токенов';return}shop.tokens-=price;shop.owned.push(id)}shop[type]=id;save();show()};return b}))}
+function save(){try{localStorage.setItem('shop',JSON.stringify(shop))}catch(e){}}
+$('open').onclick=()=>{$('msg').textContent='';show();dlg.showModal()};
+$('close').onclick=()=>{dlg.close();$('open').blur()};
+$('use').onclick=()=>{const k=$('code').value.trim().toUpperCase();let m;if(!Object.hasOwn(CODES,k))m='Такого промокода нет';else if(shop.used.includes(k))m='Этот промокод уже использован';else{shop.used.push(k);shop.tokens+=CODES[k];m='Начислено: '+CODES[k];$('code').value='';save()}$('msg').textContent=m;show()};
+reset();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
