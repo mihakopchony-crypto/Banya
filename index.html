@@ -18,7 +18,7 @@ label,button{font:800 15px Nunito,system-ui,sans-serif;border:1px solid var(--li
 #open,#use{background:var(--btn);border-color:var(--btn);color:#fff}
 label:active,button:active{transform:scale(.96)}
 label[for],dialog label{order:0}
-body>label,#open,#up{order:2;flex:1;max-width:170px;text-align:center;padding:12px 6px}
+body>label,#open,#up,#qb{order:2;flex:1;max-width:170px;text-align:center;padding:12px 4px;font-size:13px}
 #f{position:absolute;opacity:0;width:1px}
 label:focus-within,button:focus-visible{outline:3px solid var(--ink)}
 dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:24px;width:min(340px,92vw);padding:18px}
@@ -29,7 +29,8 @@ dialog::backdrop{background:#1008;backdrop-filter:blur(4px)}
 #items button{padding:14px 8px;font-size:13px}
 #items button.on{border:2px solid var(--btn)}
 #pwrap input{max-width:100%}
-#close,#go,#uc{width:100%;margin-top:6px}
+#xs{display:flex;gap:6px;margin-top:6px}#xs button{flex:1;padding:10px 0}
+#close,#go,#uc,#qc{width:100%;margin-top:6px}
 #go{background:var(--btn);border-color:var(--btn);color:#fff}
 #ud label{border:0;background:none;padding:8px 0 2px;text-align:left;max-width:none}
 #st,#ch{width:100%;font:inherit;accent-color:var(--btn)}
@@ -44,9 +45,12 @@ dialog::backdrop{background:#1008;backdrop-filter:blur(4px)}
 <label>Выбрать фото<input type="file" id="f" accept="image/*"></label>
 <button id="open">Магазин</button>
 <button id="up">Апгрейд</button>
+<button id="qb">Задания</button>
+<dialog id="qd"><p style="font-size:22px;margin:0 0 8px">Задания на сегодня</p><p id="ql" style="white-space:pre-line;line-height:2"></p><button id="qc">Закрыть</button></dialog>
 <dialog id="ud"><p id="ub" style="font-size:22px;margin:0 0 8px"></p>
 <label for="st" style="display:block">Ставка в токенах</label><input id="st" type="number" inputmode="numeric" min="1" value="50">
 <label for="ch" id="cl" style="display:block"></label><input id="ch" type="range" min="5" max="90" value="50">
+<div id="xs"><button data-c="50">x2</button><button data-c="33">x3</button><button data-c="20">x5</button><button data-c="10">x10</button></div>
 <canvas id="dial" width="240" height="240" aria-label="Шкала шанса"></canvas>
 <p id="um" role="status"></p><button id="go">Крутить</button> <button id="uc">Закрыть</button></dialog>
 <dialog id="dlg"><p id="bal"></p><input id="code" placeholder="Промокод" aria-label="Промокод" autocomplete="off"> <button id="use">Применить</button><p id="msg" role="status"></p><div id="tabs"></div><div id="items"></div><p id="pwrap" hidden>Фото для столбов: <input type="file" id="pf" accept="image/*"></p><button id="close">Закрыть</button></dialog>
@@ -95,12 +99,12 @@ document.getElementById('f').onchange=e=>{const f=e.target.files[0];if(!f)return
 function reset(){y=250;v=0;pipes=[];score=0;t=0}
 function tap(){if(state==='over'){if(performance.now()-deadAt<600)return;reset();state='start';return}state='play';v=-330}
 c.addEventListener('pointerdown',e=>{e.preventDefault();tap()});
-addEventListener('keydown',e=>{if(e.code==='Space'){if(dlg.open||$('ud').open||e.target.tagName==='BUTTON')return;e.preventDefault();if(!e.repeat)tap()}});
+addEventListener('keydown',e=>{if(e.code==='Space'){if(dlg.open||$('ud').open||$('qd').open||e.target.tagName==='BUTTON')return;e.preventDefault();if(!e.repeat)tap()}});
 function step(d){
  v+=1000*d;y+=v*d;t-=d;
  if(t<=0){pipes.push({x:360,g:80+Math.random()*190,done:false});t=1.6}
  for(const p of pipes){p.x-=150*d;
-  if(!p.done&&p.x+60<90){p.done=true;score++}
+  if(!p.done&&p.x+60<90){p.done=true;score++;shop.passed=(shop.passed||0)+1;quests();save()}
   if(p.x<116&&p.x+60>64&&(y-26<p.g||y+26>p.g+180))die()}
  pipes=pipes.filter(p=>p.x>-70);
  if(y>490||y<0)die()
@@ -124,7 +128,7 @@ function draw(){
  if(state==='start'){text('Нажмите, чтобы лететь',360,24)}
  if(state==='over'){text('Врезались!',220,38);text('Рекорд: '+best,265,24);text('Нажмите, чтобы начать заново',360,20)}
 }
-function loop(n){const d=Math.min((n-last)/1000,.033);last=n;if(state==='play'&&!dlg.open&&!$('ud').open)step(d);draw();requestAnimationFrame(loop)}
+function loop(n){const d=Math.min((n-last)/1000,.033);last=n;if(state==='play'&&!dlg.open&&!$('ud').open&&!$('qd').open)step(d);draw();requestAnimationFrame(loop)}
 const CODES={BANYA100:100,VENIK50:50,PAR200:200,[atob('Q09DSDEwMDA=')]:1000,[atob('Q09DSEJSQVRBTl9aWlozMDAw')]:3000};
 const ITEMS=[['bg','banya','Фон: баня',0],['bg','winter','Фон: зимний лес',80],['bg','space','Фон: космос',150],['pipe','broom','Столбы: веники',0],['pipe','tower','Столбы: башни',60],['pipe','bamboo','Столбы: бамбук',90],['pipe','ice','Столбы: сосульки',120],['pipe','own','Столбы: своё фото',1000],['shape','circle','Форма: круг',0],['shape','square','Форма: квадрат',50],['shape','heart','Форма: сердце',70],['shape','star','Форма: звезда',100]];
 const $=id=>document.getElementById(id),dlg=$('dlg');
@@ -145,18 +149,29 @@ $('use').onclick=()=>{const k=$('code').value.trim().toUpperCase();let m;if(!Obj
 const dx=$('dial').getContext('2d'),full=Math.PI*2;let spinning=false,needle=0;
 const chance=()=>+$('ch').value/100,stake=()=>Math.floor(+$('st').value)||0,prize=()=>Math.floor(stake()/chance());
 function dial(){const c=chance();dx.clearRect(0,0,240,240);dx.lineWidth=28;
- for(const [a,b,col] of[[0,c,'#3f9e55'],[c,1,'#8d7a6a']]){dx.strokeStyle=col;dx.beginPath();dx.arc(120,120,100,a*full-Math.PI/2,b*full-Math.PI/2);dx.stroke()}
- dx.save();dx.translate(120,120);dx.rotate(needle*full);dx.fillStyle='#d9542b';dx.beginPath();dx.moveTo(0,-106);dx.lineTo(-11,-60);dx.lineTo(11,-60);dx.fill();dx.restore()}
+ for(const [a,b,col] of[[0,c,'#00c853'],[c,1,'#d50000']]){dx.strokeStyle=col;dx.beginPath();dx.arc(120,120,100,a*full-Math.PI/2,b*full-Math.PI/2);dx.stroke()}
+ dx.save();dx.translate(120,120);dx.rotate(needle*full);dx.fillStyle='#ffd600';dx.strokeStyle='#000';dx.lineWidth=4;dx.beginPath();dx.moveTo(0,-106);dx.lineTo(-11,-60);dx.lineTo(11,-60);dx.closePath();dx.stroke();dx.fill();
+ dx.restore();dx.save();dx.translate(120,120);dx.strokeStyle='#fff';dx.lineWidth=5;for(const e of[0,c]){dx.save();dx.rotate(e*full);dx.beginPath();dx.moveTo(0,-84);dx.lineTo(0,-116);dx.stroke();dx.restore()}dx.restore()}
 function upd(){$('ub').textContent='Токены: '+shop.tokens;$('cl').textContent='Шанс '+$('ch').value+'%, выигрыш: '+prize();dial()}
 $('st').oninput=$('ch').oninput=upd;
+for(const b of $('xs').children)b.onclick=()=>{if(spinning)return;$('ch').value=b.dataset.c;upd()};
 $('up').onclick=()=>{$('um').textContent='';upd();$('ud').showModal()};
 $('uc').onclick=()=>{$('ud').close();$('up').blur()};
 $('go').onclick=()=>{const n=stake();if(spinning)return;if(n<1||n>shop.tokens){$('um').textContent='Ставка должна быть от 1 до вашего баланса';return}
  const won=prize(),c=chance(),a=new Uint32Array(1);crypto.getRandomValues(a);const r=a[0]/4294967296,win=r<c;
- shop.tokens-=n;if(win)shop.tokens+=won;save();spinning=true;for(const i of['go','st','ch'])$(i).disabled=true;$('um').textContent='Крутится…';
+ shop.tokens-=n;if(win)shop.tokens+=won;if($('ch').value==='33'&&n>=10)shop.up33=true;quests();save();spinning=true;for(const i of['go','st','ch'])$(i).disabled=true;$('um').textContent='Крутится…';
  const from=needle%1,to=4+r,t0=performance.now();
  (function f(now){const q=Math.min(1,Math.max(0,(now-t0)/3000));needle=from+(to-from)*(1-Math.pow(1-q,3));dial();if(q<1){requestAnimationFrame(f);return}
   spinning=false;for(const i of['go','st','ch'])$(i).disabled=false;upd();$('um').textContent=win?'Выигрыш! +'+won:'Мимо. Ставка сгорела'})(t0)};
+const QUESTS=[['p10','Пролететь 10 веников',30,()=>shop.passed||0,10],['p30','Пролететь 30 веников',60,()=>shop.passed||0,30],['u33','Апгрейд с шансом 33% (ставка от 10)',40,()=>shop.up33?1:0,1]];
+function quests(){for(const [id,,pay,have,need] of QUESTS)if(!shop.done[id]&&have()>=need){shop.done[id]=true;shop.tokens+=pay}}
+function daily(){const d=new Date().toDateString();if(shop.day===d)return false;shop.day=d;shop.tokens+=50;shop.passed=0;shop.up33=false;shop.done={};save();return true}
+function list(){$('ql').textContent='Бонус за вход: +50 ✓\n'+QUESTS.map(([id,n,pay,have,need])=>(shop.done[id]?'✅ ':'⬜ ')+n+': '+Math.min(have(),need)+'/'+need+', +'+pay).join('\n')+'\nБаланс: '+shop.tokens}
+function greet(){list();if(!$('qd').open&&!dlg.open&&!$('ud').open)$('qd').showModal()}
+$('qb').onclick=()=>{daily();greet()};
+$('qc').onclick=()=>{$('qd').close();$('qb').blur()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state!=='play'&&daily())greet()});
+if(daily())greet();
 reset();requestAnimationFrame(loop);
 </script>
 </body>
